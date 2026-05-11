@@ -23,8 +23,10 @@ export default function RootLayout() {
           <Stack.Screen name="curso/[id]" />
           <Stack.Screen name="asistencia/[cursoId]" />
           <Stack.Screen name="reporte/[cursoId]" />
+          <Stack.Screen name="reporte-estudiante/[cursoId]/[estudianteId]" />
           <Stack.Screen name="reunion/[id]" />
           <Stack.Screen name="camara/[claseId]" />
+          <Stack.Screen name="settings" />
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>

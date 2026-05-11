@@ -6,7 +6,9 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, radius, spacing } from '../../src/theme';
 import { Card, EmptyState } from '../../src/components/UI';
 import VoiceModal from '../../src/components/VoiceModal';
-import { cursosStore, Curso } from '../../src/utils/storage';
+import { cursosStore, Curso, uid } from '../../src/utils/storage';
+import { parseStudentsCSV, studentsToCSV, PLANTILLA_CSV } from '../../src/utils/csv';
+import { pickFile, shareTextFile } from '../../src/utils/files';
 
 export default function CursoScreen() {
   const router = useRouter();
@@ -86,6 +88,21 @@ export default function CursoScreen() {
         </TouchableOpacity>
       </View>
 
+      <View style={styles.csvBar}>
+        <TouchableOpacity style={[styles.csvBtn, { backgroundColor: colors.primary }]} onPress={importarCSV} testID="csv-import-btn">
+          <Ionicons name="cloud-download" size={14} color="#fff" style={{ transform: [{ rotate: '180deg' }] }} />
+          <Text style={styles.csvBtnText}>Importar CSV</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.csvBtn, { backgroundColor: colors.surfaceAlt }]} onPress={descargarPlantilla} testID="csv-template-btn">
+          <Ionicons name="document-text" size={14} color={colors.text} />
+          <Text style={[styles.csvBtnText, { color: colors.text }]}>Plantilla</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.csvBtn, { backgroundColor: colors.surfaceAlt }]} onPress={exportarCSV} testID="csv-export-btn">
+          <Ionicons name="cloud-download" size={14} color={colors.text} />
+          <Text style={[styles.csvBtnText, { color: colors.text }]}>Exportar</Text>
+        </TouchableOpacity>
+      </View>
+
       <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 40 }}>
         {curso.estudiantes.length === 0 && (
           <EmptyState
@@ -95,19 +112,27 @@ export default function CursoScreen() {
           />
         )}
         {curso.estudiantes.map(e => (
-          <Card key={e.id} style={{ marginBottom: spacing.sm }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={styles.numBox}><Text style={styles.numText}>{e.numeroLista}</Text></View>
-              <Text style={{ flex: 1, fontSize: 16, color: colors.text, fontWeight: '600' }}>{e.nombre}</Text>
-              <TouchableOpacity
-                style={styles.delBtn}
-                onPress={() => eliminarEstudiante(e.id, e.nombre)}
-                testID={`delete-est-${e.id}`}
-              >
-                <Ionicons name="trash-outline" size={18} color={colors.red} />
-              </TouchableOpacity>
-            </View>
-          </Card>
+          <TouchableOpacity
+            key={e.id}
+            onPress={() => router.push({ pathname: '/reporte-estudiante/[cursoId]/[estudianteId]', params: { cursoId: id as string, estudianteId: e.id } })}
+            activeOpacity={0.7}
+            testID={`student-row-${e.id}`}
+          >
+            <Card style={{ marginBottom: spacing.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={styles.numBox}><Text style={styles.numText}>{e.numeroLista}</Text></View>
+                <Text style={{ flex: 1, fontSize: 16, color: colors.text, fontWeight: '600' }}>{e.nombre}</Text>
+                <Ionicons name="bar-chart" size={16} color={colors.primary} />
+                <TouchableOpacity
+                  style={styles.delBtn}
+                  onPress={() => eliminarEstudiante(e.id, e.nombre)}
+                  testID={`delete-est-${e.id}`}
+                >
+                  <Ionicons name="trash-outline" size={18} color={colors.red} />
+                </TouchableOpacity>
+              </View>
+            </Card>
+          </TouchableOpacity>
         ))}
       </ScrollView>
 
@@ -162,6 +187,9 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
   headerSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
   actions: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, backgroundColor: '#fff' },
+  csvBar: { flexDirection: 'row', gap: 6, paddingHorizontal: spacing.md, paddingBottom: spacing.sm, backgroundColor: '#fff' },
+  csvBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 8, borderRadius: radius.md },
+  csvBtnText: { color: '#fff', fontWeight: '700', fontSize: 11 },
   actBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12, borderRadius: radius.md },
   actText: { color: '#fff', fontWeight: '700' },
   numBox: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },

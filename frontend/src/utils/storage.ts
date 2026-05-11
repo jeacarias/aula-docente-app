@@ -77,6 +77,22 @@ const KEYS = {
   asistencias: '@am_asistencias',
   eventos: '@am_eventos',
   tareas: '@am_tareas',
+  lastBackup: '@am_last_backup',
+};
+
+export const backupMeta = {
+  async getLast(): Promise<{ uri: string; name: string; ts: string } | null> {
+    try {
+      const v = await AsyncStorage.getItem(KEYS.lastBackup);
+      return v ? JSON.parse(v) : null;
+    } catch { return null; }
+  },
+  async setLast(info: { uri: string; name: string; ts: string }) {
+    await AsyncStorage.setItem(KEYS.lastBackup, JSON.stringify(info));
+  },
+  async clear() {
+    await AsyncStorage.removeItem(KEYS.lastBackup);
+  },
 };
 
 // ====== GENERIC HELPERS ======

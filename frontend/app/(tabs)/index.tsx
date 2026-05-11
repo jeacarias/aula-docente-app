@@ -85,8 +85,8 @@ export default function ClasesScreen() {
         title="Mis Materias"
         subtitle={`${materias.length} materias · ${clases.length} clases`}
         right={
-          <TouchableOpacity onPress={handleExport} style={styles.iconBtn} testID="export-btn">
-            <Ionicons name="cloud-download-outline" size={22} color="#fff" />
+          <TouchableOpacity onPress={() => router.push('/settings')} style={styles.iconBtn} testID="settings-btn">
+            <Ionicons name="settings" size={22} color="#fff" />
           </TouchableOpacity>
         }
       />

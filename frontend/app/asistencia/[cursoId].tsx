@@ -62,6 +62,13 @@ export default function AsistenciaScreen() {
     setFecha(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   };
 
+  const marcarTodos = (estado: AttendanceStateKey) => {
+    if (!curso) return;
+    const next: Record<string, string[]> = {};
+    curso.estudiantes.forEach(e => { next[e.id] = [estado]; });
+    setRegistros(next);
+  };
+
   if (!curso) return <SafeAreaView style={styles.safe}><Text style={{ padding: 20 }}>Cargando...</Text></SafeAreaView>;
 
   return (
@@ -84,6 +91,25 @@ export default function AsistenciaScreen() {
         <Text style={styles.fechaText}>{fecha}</Text>
         <TouchableOpacity onPress={() => cambiarFecha(1)} style={styles.dateBtn}><Ionicons name="chevron-forward" size={20} color={colors.text} /></TouchableOpacity>
       </View>
+
+      {curso.estudiantes.length > 0 && (
+        <View style={styles.massBar}>
+          <Text style={styles.massLabel}>Marcar todos como:</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingRight: 12 }}>
+            {ATTENDANCE_STATES.map(s => (
+              <TouchableOpacity
+                key={s.key}
+                style={[styles.massChip, { backgroundColor: s.bg, borderColor: s.color }]}
+                onPress={() => marcarTodos(s.key)}
+                testID={`mass-${s.key}`}
+              >
+                <Ionicons name={s.icon as any} size={13} color={s.color} />
+                <Text style={[styles.massChipText, { color: s.color }]}>{s.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 120 }}>
         {curso.estudiantes.length === 0 && (
@@ -148,6 +174,10 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#fff', fontSize: 17, fontWeight: '800' },
   headerSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
   fechaBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.md, backgroundColor: '#fff', borderBottomWidth: 1, borderColor: colors.border },
+  massBar: { backgroundColor: '#fff', paddingHorizontal: spacing.md, paddingBottom: 10, borderBottomWidth: 1, borderColor: colors.border },
+  massLabel: { fontSize: 11, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 6 },
+  massChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  massChipText: { fontSize: 11, fontWeight: '700' },
   dateBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   fechaText: { fontSize: 16, fontWeight: '700', color: colors.text },
   estudianteCard: { backgroundColor: '#fff', borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.border },
