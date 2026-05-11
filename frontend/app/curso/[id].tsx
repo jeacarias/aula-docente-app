@@ -1,0 +1,181 @@
+import React, { useCallback, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, TextInput, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { colors, radius, spacing } from '../../src/theme';
+import { Card, EmptyState } from '../../src/components/UI';
+import VoiceModal from '../../src/components/VoiceModal';
+import { cursosStore, Curso } from '../../src/utils/storage';
+
+export default function CursoScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [curso, setCurso] = useState<Curso | null>(null);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ nombre: '', numero: '' });
+  const [voiceOpen, setVoiceOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    const c = await cursosStore.byId(id as string);
+    setCurso(c);
+  }, [id]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const addEstudiante = async () => {
+    if (!form.nombre.trim()) return;
+    const num = parseInt(form.numero, 10) || (curso?.estudiantes.length || 0) + 1;
+    await cursosStore.addEstudiante(id as string, form.nombre.trim(), num);
+    setForm({ nombre: '', numero: '' });
+    setOpen(false);
+    load();
+  };
+
+  const eliminarEstudiante = (estudianteId: string, nombre: string) => {
+    Alert.alert(
+      'Eliminar estudiante',
+      `¿Estás segura de que deseas eliminar a ${nombre}? Esta acción no se puede deshacer.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            await cursosStore.removeEstudiante(id as string, estudianteId);
+            load();
+          },
+        },
+      ]
+    );
+  };
+
+  if (!curso) return <SafeAreaView style={styles.safe}><Text style={{ padding: 20 }}>Cargando...</Text></SafeAreaView>;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={22} color="#fff" />
+        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>Curso {curso.nombre}</Text>
+          <Text style={styles.headerSub}>{curso.estudiantes.length} estudiantes</Text>
+        </View>
+        <TouchableOpacity onPress={() => setOpen(true)} style={styles.backBtn} testID="add-estudiante-btn">
+          <Ionicons name="person-add" size={20} color="#fff" />
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.actions}>
+        <TouchableOpacity
+          style={[styles.actBtn, { backgroundColor: colors.green }]}
+          onPress={() => router.push({ pathname: '/asistencia/[cursoId]', params: { cursoId: id as string } })}
+          testID="goto-asistencia-btn"
+        >
+          <Ionicons name="checkbox" size={18} color="#fff" />
+          <Text style={styles.actText}>Pasar lista</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.actBtn, { backgroundColor: colors.yellow }]}
+          onPress={() => router.push({ pathname: '/reporte/[cursoId]', params: { cursoId: id as string } })}
+          testID="goto-reporte-btn"
+        >
+          <Ionicons name="bar-chart" size={18} color="#fff" />
+          <Text style={styles.actText}>Ver reporte</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 40 }}>
+        {curso.estudiantes.length === 0 && (
+          <EmptyState
+            icon={<Ionicons name="person-add-outline" size={48} color={colors.gray} />}
+            title="Sin estudiantes"
+            subtitle='Toca el botón "+" arriba para agregar.'
+          />
+        )}
+        {curso.estudiantes.map(e => (
+          <Card key={e.id} style={{ marginBottom: spacing.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={styles.numBox}><Text style={styles.numText}>{e.numeroLista}</Text></View>
+              <Text style={{ flex: 1, fontSize: 16, color: colors.text, fontWeight: '600' }}>{e.nombre}</Text>
+              <TouchableOpacity
+                style={styles.delBtn}
+                onPress={() => eliminarEstudiante(e.id, e.nombre)}
+                testID={`delete-est-${e.id}`}
+              >
+                <Ionicons name="trash-outline" size={18} color={colors.red} />
+              </TouchableOpacity>
+            </View>
+          </Card>
+        ))}
+      </ScrollView>
+
+      <VoiceModal
+        visible={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        onAccept={(t) => setForm(f => ({ ...f, nombre: t }))}
+        title="Dictar nombre"
+      />
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.modal}>
+            <Text style={styles.modalTitle}>Agregar estudiante</Text>
+            <Text style={styles.label}>Número de lista</Text>
+            <TextInput
+              value={form.numero} onChangeText={v => setForm(f => ({ ...f, numero: v }))}
+              keyboardType="number-pad" placeholder={`${curso.estudiantes.length + 1}`} placeholderTextColor={colors.gray}
+              style={styles.input} testID="estudiante-numero-input"
+            />
+            <Text style={styles.label}>Nombre completo</Text>
+            <View style={{ position: 'relative' }}>
+              <TextInput
+                value={form.nombre} onChangeText={v => setForm(f => ({ ...f, nombre: v }))}
+                placeholder="Ej. María Pérez" placeholderTextColor={colors.gray}
+                style={[styles.input, { paddingRight: 44 }]}
+                testID="estudiante-nombre-input"
+              />
+              <TouchableOpacity style={styles.micField} onPress={() => setVoiceOpen(true)}>
+                <Ionicons name="mic" size={18} color={colors.primary} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
+              <TouchableOpacity style={[styles.btn, styles.btnGhost]} onPress={() => setOpen(false)}>
+                <Text style={styles.btnGhostText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={addEstudiante} testID="estudiante-save-btn">
+                <Text style={styles.btnPrimaryText}>Agregar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: spacing.md, backgroundColor: colors.primary },
+  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  headerSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
+  actions: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, backgroundColor: '#fff' },
+  actBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12, borderRadius: radius.md },
+  actText: { color: '#fff', fontWeight: '700' },
+  numBox: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  numText: { color: '#fff', fontWeight: '800' },
+  delBtn: { padding: 6 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: spacing.lg },
+  modal: { backgroundColor: '#fff', borderRadius: radius.lg, padding: spacing.lg },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+  label: { fontSize: 12, fontWeight: '700', color: colors.textSecondary, marginTop: spacing.md, marginBottom: 6, textTransform: 'uppercase' },
+  input: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, fontSize: 16, color: colors.text, backgroundColor: '#fff' },
+  micField: { position: 'absolute', right: 8, top: 8, width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  btn: { flex: 1, padding: spacing.md, borderRadius: radius.md, alignItems: 'center' },
+  btnGhost: { backgroundColor: colors.surfaceAlt },
+  btnGhostText: { color: colors.text, fontWeight: '600' },
+  btnPrimary: { backgroundColor: colors.primary },
+  btnPrimaryText: { color: '#fff', fontWeight: '700' },
+});
