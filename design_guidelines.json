@@ -1,0 +1,144 @@
+{
+  "theme_and_archetype": {
+    "theme": "Light",
+    "archetype": "4 (Swiss & High-Contrast - Custom for Productivity)",
+    "description": "A clean, functional, and highly readable interface tailored for teachers. Built to mimic a mobile app experience in the browser (PWA style) with generous tap targets, clear hierarchies, and robust color-coding for rapid data entry."
+  },
+  "colors": {
+    "primary": {
+      "DEFAULT": "#1E3A8A",
+      "foreground": "#FFFFFF",
+      "description": "Dark Blue (blue-900) - For headers, primary actions, and branding."
+    },
+    "background": {
+      "light": "#F8FAFC",
+      "dark": "#0F172A",
+      "description": "Slate-50 for light mode background, Slate-900 for dark mode."
+    },
+    "surface": {
+      "light": "#FFFFFF",
+      "dark": "#1E293B",
+      "description": "Pure white for cards in light mode, Slate-800 for dark mode."
+    },
+    "accents": {
+      "green": {
+        "DEFAULT": "#10B981",
+        "light": "#D1FAE5",
+        "description": "Emerald-500. Used for 'Present' state and positive actions."
+      },
+      "yellow": {
+        "DEFAULT": "#F59E0B",
+        "light": "#FEF3C7",
+        "description": "Amber-500. Used for warnings, 'Late' (Retardo) state, and highlighted notes."
+      },
+      "red": {
+        "DEFAULT": "#EF4444",
+        "light": "#FEE2E2",
+        "description": "Red-500. Used for 'Absent' (Falla) and negative actions."
+      }
+    },
+    "text": {
+      "primary": "#0F172A",
+      "secondary": "#64748B",
+      "inverse": "#FFFFFF"
+    }
+  },
+  "typography": {
+    "fonts": {
+      "heading": "'Manrope', sans-serif",
+      "body": "'Work Sans', sans-serif"
+    },
+    "scales": {
+      "h1": "text-3xl font-bold tracking-tight",
+      "h2": "text-2xl font-bold tracking-tight",
+      "h3": "text-xl font-semibold",
+      "body": "text-base font-medium",
+      "small": "text-sm font-normal",
+      "micro": "text-xs font-semibold uppercase tracking-wider"
+    }
+  },
+  "spacing_and_layout": {
+    "mobile_first": true,
+    "max_width": "max-w-md mx-auto",
+    "padding": {
+      "screen": "p-4",
+      "card": "p-4",
+      "section_gap": "gap-6"
+    },
+    "radius": {
+      "card": "rounded-2xl",
+      "button": "rounded-xl",
+      "chip": "rounded-full"
+    },
+    "shadows": {
+      "card": "shadow-sm",
+      "floating": "shadow-lg shadow-blue-900/20"
+    }
+  },
+  "components": {
+    "bottom_navigation": {
+      "type": "fixed_bottom",
+      "classes": "fixed bottom-0 left-0 right-0 max-w-md mx-auto h-16 bg-white border-t border-slate-200 flex justify-around items-center px-2 z-40 pb-safe",
+      "icons": "lucide-react",
+      "active_state": "text-blue-900 font-bold",
+      "inactive_state": "text-slate-400"
+    },
+    "floating_action_button_mic": {
+      "classes": "fixed bottom-20 right-4 w-14 h-14 bg-blue-900 rounded-full flex items-center justify-center shadow-lg text-white z-50 transition-transform active:scale-95",
+      "icon": "Mic",
+      "description": "Global voice input button accessible on main screens."
+    },
+    "student_attendance_row": {
+      "classes": "flex flex-col gap-3 p-4 bg-white rounded-2xl border border-slate-100",
+      "interaction": "Default to 'Present'. Use a horizontal scrollable row of chips (Presente, Falla, Retardo, etc.) for quick selection."
+    },
+    "status_chips": {
+      "presente": "bg-emerald-100 text-emerald-700 border-emerald-200",
+      "falla": "bg-red-100 text-red-700 border-red-200",
+      "retardo": "bg-amber-100 text-amber-700 border-amber-200",
+      "evasion": "bg-purple-100 text-purple-700 border-purple-200",
+      "falla_uniforme": "bg-slate-100 text-slate-700 border-slate-200",
+      "falla_disciplina": "bg-orange-100 text-orange-700 border-orange-200"
+    },
+    "header": {
+      "classes": "sticky top-0 bg-blue-900 text-white p-4 pt-safe z-30 flex justify-between items-center shadow-md",
+      "description": "Primary header reflecting the dark blue branding."
+    }
+  },
+  "interactions_and_motion": {
+    "buttons": "active:scale-95 transition-transform duration-200",
+    "lists": "animate-in slide-in-from-bottom-4 fade-in duration-300",
+    "gestures": "Implement horizontal scrolling for chips and dates using overflow-x-auto hide-scrollbar."
+  },
+  "image_urls": [
+    {
+      "category": "teacher_avatar",
+      "url": "https://images.pexels.com/photos/5212675/pexels-photo-5212675.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Smiling teacher for user profile placeholder."
+    },
+    {
+      "category": "notebook_evidence_placeholder",
+      "url": "https://images.unsplash.com/photo-1653260449168-436c9629a846?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2OTV8MHwxfHNlYXJjaHwyfHxub3RlYm9vayUyMHBhZ2UlMjBvcGVufGVufDB8fHx8MTc3ODUwMTYyMHww&ixlib=rb-4.1.0&q=85",
+      "description": "Open notebook page to simulate photo evidence of classwork."
+    }
+  ],
+  "accessibility_and_testing": {
+    "test_ids": {
+      "nav_item": "bottom-nav-item-[name]",
+      "fab_mic": "global-fab-mic",
+      "attendance_chip": "attendance-chip-[state]",
+      "camera_btn": "class-camera-btn"
+    },
+    "contrast": "Ensure white text on blue-900 and chip text on chip backgrounds meet WCAG AA standards."
+  },
+  "instructions_to_main_agent": [
+    "Build the application specifically as a mobile web view (max-w-md mx-auto) to simulate an Expo app.",
+    "Install lucide-react for all icons.",
+    "Ensure the bottom navigation is fixed at the bottom with proper safe-area padding (pb-safe equivalent).",
+    "Implement the FAB (Microphone) globally on main screens just above the bottom nav.",
+    "For the attendance screen, use a card for each student. Provide horizontally scrollable chips for the 6 attendance states.",
+    "For photographic evidence, create a camera simulation UI and a button to 'Generate PDF' following the naming convention '[Curso] [Tema] [YYYY-MM-DD] [HH:MM].pdf'.",
+    "Use Manrope for headings and Work Sans for body text. Add them via Google Fonts in index.html.",
+    "Include a 'Tasks' unified panel and 'AI Assistant' chat view."
+  ]
+}
