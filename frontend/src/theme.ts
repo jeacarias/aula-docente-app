@@ -43,11 +43,29 @@ export const radius = {
 
 export const ATTENDANCE_STATES = [
   { key: 'presente', label: 'Presente', icon: 'checkmark-circle', color: colors.green, bg: colors.greenLight },
-  { key: 'falla', label: 'Falla', icon: 'close-circle', color: colors.red, bg: colors.redLight },
   { key: 'retardo', label: 'Retardo', icon: 'time', color: colors.yellow, bg: colors.yellowLight },
-  { key: 'uniforme', label: 'Falla Uniforme', icon: 'shirt', color: colors.gray, bg: colors.grayLight },
   { key: 'evasion', label: 'Evasión', icon: 'walk', color: colors.purple, bg: colors.purpleLight },
+  { key: 'falla', label: 'Falla', icon: 'close-circle', color: colors.red, bg: colors.redLight },
+  { key: 'uniforme', label: 'Falla Uniforme', icon: 'shirt', color: colors.gray, bg: colors.grayLight },
   { key: 'disciplina', label: 'Falla Disciplina', icon: 'warning', color: colors.orange, bg: colors.orangeLight },
 ] as const;
+
+// Categoría 1: Asistencia (mutuamente excluyentes, obligatorio elegir uno)
+export const ASISTENCIA_PRIMARIA = ['presente', 'retardo', 'evasion', 'falla'] as const;
+export type AsistenciaPrimaria = typeof ASISTENCIA_PRIMARIA[number];
+
+// Categoría 2: Observaciones (opcionales, combinables con reglas)
+export const OBSERVACIONES = ['uniforme', 'disciplina'] as const;
+export type Observacion = typeof OBSERVACIONES[number];
+
+// Reglas de compatibilidad: ¿qué observaciones aplican a cada estado primario?
+// - uniforme: compatible con presente, retardo, evasión (NO con falla)
+// - disciplina: compatible con presente, retardo (NO con falla ni evasión)
+export const OBSERVACIONES_COMPATIBLES: Record<AsistenciaPrimaria, Observacion[]> = {
+  presente: ['uniforme', 'disciplina'],
+  retardo: ['uniforme', 'disciplina'],
+  evasion: ['uniforme'],
+  falla: [],
+};
 
 export type AttendanceStateKey = typeof ATTENDANCE_STATES[number]['key'];

@@ -3,7 +3,12 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '../../src/components/Icon';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { colors, radius, spacing, ATTENDANCE_STATES, AttendanceStateKey } from '../../src/theme';
+import {
+  colors, radius, spacing,
+  ATTENDANCE_STATES,
+  ASISTENCIA_PRIMARIA, OBSERVACIONES, OBSERVACIONES_COMPATIBLES,
+  AsistenciaPrimaria, Observacion,
+} from '../../src/theme';
 import { asistenciasStore, cursosStore, Curso, AsistenciaRegistro } from '../../src/utils/storage';
 
 function todayISO() {
@@ -11,45 +16,77 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+const PRIMARIAS_META = ATTENDANCE_STATES.filter(s => (ASISTENCIA_PRIMARIA as readonly string[]).includes(s.key));
+const OBSERV_META = ATTENDANCE_STATES.filter(s => (OBSERVACIONES as readonly string[]).includes(s.key));
+
+type RegistroState = { primaria: AsistenciaPrimaria; observaciones: Observacion[] };
+
+function normalizar(estados: string[]): RegistroState {
+  const p = (ASISTENCIA_PRIMARIA as readonly string[]).find(k => estados.includes(k)) as AsistenciaPrimaria | undefined;
+  const primaria: AsistenciaPrimaria = p || 'presente';
+  const compat = OBSERVACIONES_COMPATIBLES[primaria];
+  const observaciones = (OBSERVACIONES as readonly string[]).filter(o => estados.includes(o) && compat.includes(o as Observacion)) as Observacion[];
+  return { primaria, observaciones };
+}
+
 export default function AsistenciaScreen() {
   const router = useRouter();
   const { cursoId } = useLocalSearchParams<{ cursoId: string }>();
   const [curso, setCurso] = useState<Curso | null>(null);
   const [fecha, setFecha] = useState(todayISO());
-  const [registros, setRegistros] = useState<Record<string, string[]>>({});
+  const [registros, setRegistros] = useState<Record<string, RegistroState>>({});
 
   const load = useCallback(async () => {
     const c = await cursosStore.byId(cursoId as string);
     setCurso(c);
     const prev = await asistenciasStore.byCursoFecha(cursoId as string, fecha);
-    const map: Record<string, string[]> = {};
-    if (prev) prev.registros.forEach(r => { map[r.estudianteId] = r.estados; });
-    else c?.estudiantes.forEach(e => { map[e.id] = ['presente']; });
+    const map: Record<string, RegistroState> = {};
+    if (prev) {
+      prev.registros.forEach(r => { map[r.estudianteId] = normalizar(r.estados); });
+    } else {
+      c?.estudiantes.forEach(e => { map[e.id] = { primaria: 'presente', observaciones: [] }; });
+    }
     setRegistros(map);
   }, [cursoId, fecha]);
 
   useEffect(() => { load(); }, [load]);
 
-  const toggleEstado = (estId: string, estado: AttendanceStateKey) => {
+  const setPrimaria = (estId: string, primaria: AsistenciaPrimaria) => {
     setRegistros(prev => {
-      const current = prev[estId] || [];
-      let next: string[];
-      if (estado === 'presente') {
-        next = current.includes('presente') ? [] : ['presente'];
-      } else {
-        const without = current.filter(s => s !== 'presente');
-        next = without.includes(estado) ? without.filter(s => s !== estado) : [...without, estado];
-      }
-      return { ...prev, [estId]: next };
+      const compat = OBSERVACIONES_COMPATIBLES[primaria];
+      const obsFiltradas = (prev[estId]?.observaciones || []).filter(o => compat.includes(o));
+      return { ...prev, [estId]: { primaria, observaciones: obsFiltradas } };
     });
+  };
+
+  const toggleObservacion = (estId: string, obs: Observacion) => {
+    setRegistros(prev => {
+      const cur = prev[estId];
+      if (!cur) return prev;
+      const compat = OBSERVACIONES_COMPATIBLES[cur.primaria];
+      if (!compat.includes(obs)) return prev; // no permitido
+      const has = cur.observaciones.includes(obs);
+      const nuevas = has ? cur.observaciones.filter(o => o !== obs) : [...cur.observaciones, obs];
+      return { ...prev, [estId]: { ...cur, observaciones: nuevas } };
+    });
+  };
+
+  const marcarTodos = (primaria: AsistenciaPrimaria) => {
+    if (!curso) return;
+    const next: Record<string, RegistroState> = {};
+    curso.estudiantes.forEach(e => { next[e.id] = { primaria, observaciones: [] }; });
+    setRegistros(next);
   };
 
   const guardar = async () => {
     if (!curso) return;
-    const lista: AsistenciaRegistro[] = curso.estudiantes.map(e => ({
-      estudianteId: e.id,
-      estados: registros[e.id] && registros[e.id].length > 0 ? registros[e.id] : ['presente'],
-    }));
+    const lista: AsistenciaRegistro[] = curso.estudiantes.map(e => {
+      const r = registros[e.id] || { primaria: 'presente', observaciones: [] };
+      return {
+        estudianteId: e.id,
+        estados: [r.primaria, ...r.observaciones],
+      };
+    });
     await asistenciasStore.upsert(cursoId as string, fecha, lista);
     Alert.alert('✅ Guardado', `Asistencia del ${fecha} guardada.`, [
       { text: 'OK', onPress: () => router.back() },
@@ -60,13 +97,6 @@ export default function AsistenciaScreen() {
     const d = new Date(fecha + 'T00:00:00');
     d.setDate(d.getDate() + delta);
     setFecha(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
-  };
-
-  const marcarTodos = (estado: AttendanceStateKey) => {
-    if (!curso) return;
-    const next: Record<string, string[]> = {};
-    curso.estudiantes.forEach(e => { next[e.id] = [estado]; });
-    setRegistros(next);
   };
 
   if (!curso) return <SafeAreaView style={styles.safe}><Text style={{ padding: 20 }}>Cargando...</Text></SafeAreaView>;
@@ -96,11 +126,11 @@ export default function AsistenciaScreen() {
         <View style={styles.massBar}>
           <Text style={styles.massLabel}>Marcar todos como:</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingRight: 12 }}>
-            {ATTENDANCE_STATES.map(s => (
+            {PRIMARIAS_META.map(s => (
               <TouchableOpacity
                 key={s.key}
                 style={[styles.massChip, { backgroundColor: s.bg, borderColor: s.color }]}
-                onPress={() => marcarTodos(s.key)}
+                onPress={() => marcarTodos(s.key as AsistenciaPrimaria)}
                 testID={`mass-${s.key}`}
               >
                 <Ionicons name={s.icon as any} size={13} color={s.color} />
@@ -118,30 +148,34 @@ export default function AsistenciaScreen() {
           </Text>
         )}
         {curso.estudiantes.map(e => {
-          const estados = registros[e.id] || [];
+          const reg = registros[e.id] || { primaria: 'presente', observaciones: [] };
+          const meta = PRIMARIAS_META.find(p => p.key === reg.primaria);
+          const obsPermitidas = OBSERVACIONES_COMPATIBLES[reg.primaria];
           return (
             <View key={e.id} style={styles.estudianteCard} testID={`est-row-${e.id}`}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={styles.numBox}><Text style={styles.numText}>{e.numeroLista}</Text></View>
                 <Text style={{ flex: 1, fontWeight: '700', color: colors.text }}>{e.nombre}</Text>
-                {estados.length > 0 && (
-                  <View style={[styles.tag, { backgroundColor: ATTENDANCE_STATES.find(s => s.key === estados[0])?.bg || colors.surfaceAlt }]}>
-                    <Text style={[styles.tagText, { color: ATTENDANCE_STATES.find(s => s.key === estados[0])?.color || colors.text }]}>
-                      {estados.length === 1
-                        ? ATTENDANCE_STATES.find(s => s.key === estados[0])?.label
-                        : `${estados.length} estados`}
-                    </Text>
+                {meta && (
+                  <View style={[styles.tag, { backgroundColor: meta.bg }]}>
+                    <Text style={[styles.tagText, { color: meta.color }]}>{meta.label}</Text>
                   </View>
                 )}
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 8 }}>
-                {ATTENDANCE_STATES.map(s => {
-                  const active = estados.includes(s.key);
+
+              {/* Categoría 1: Asistencia (exclusivos) */}
+              <Text style={styles.catLabel}>Asistencia</Text>
+              <View style={styles.row}>
+                {PRIMARIAS_META.map(s => {
+                  const active = reg.primaria === s.key;
                   return (
                     <TouchableOpacity
                       key={s.key}
-                      style={[styles.chip, { backgroundColor: active ? s.color : s.bg, borderColor: s.color }]}
-                      onPress={() => toggleEstado(e.id, s.key)}
+                      style={[
+                        styles.chip,
+                        { backgroundColor: active ? s.color : s.bg, borderColor: s.color },
+                      ]}
+                      onPress={() => setPrimaria(e.id, s.key as AsistenciaPrimaria)}
                       testID={`chip-${e.id}-${s.key}`}
                     >
                       <Ionicons name={s.icon as any} size={14} color={active ? '#fff' : s.color} />
@@ -149,7 +183,33 @@ export default function AsistenciaScreen() {
                     </TouchableOpacity>
                   );
                 })}
-              </ScrollView>
+              </View>
+
+              {/* Categoría 2: Observaciones (solo si hay compatibles) */}
+              {obsPermitidas.length > 0 && (
+                <>
+                  <Text style={styles.catLabel}>Observaciones</Text>
+                  <View style={styles.row}>
+                    {OBSERV_META.filter(o => obsPermitidas.includes(o.key as Observacion)).map(o => {
+                      const active = reg.observaciones.includes(o.key as Observacion);
+                      return (
+                        <TouchableOpacity
+                          key={o.key}
+                          style={[
+                            styles.chip,
+                            { backgroundColor: active ? o.color : o.bg, borderColor: o.color },
+                          ]}
+                          onPress={() => toggleObservacion(e.id, o.key as Observacion)}
+                          testID={`obs-${e.id}-${o.key}`}
+                        >
+                          <Ionicons name={o.icon as any} size={14} color={active ? '#fff' : o.color} />
+                          <Text style={[styles.chipText, { color: active ? '#fff' : o.color }]}>{o.label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
             </View>
           );
         })}
@@ -181,12 +241,14 @@ const styles = StyleSheet.create({
   dateBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   fechaText: { fontSize: 16, fontWeight: '700', color: colors.text },
   estudianteCard: { backgroundColor: '#fff', borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.border },
-  numBox: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  numText: { color: '#fff', fontWeight: '800' },
+  catLabel: { fontSize: 10, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', marginTop: 10, marginBottom: 4, letterSpacing: 0.5 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   chipText: { fontSize: 11, fontWeight: '700' },
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   tagText: { fontSize: 10, fontWeight: '700' },
+  numBox: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  numText: { color: '#fff', fontWeight: '800' },
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: spacing.md, borderTopWidth: 1, borderColor: colors.border },
   saveBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.green },
   saveBtnText: { color: '#fff', fontWeight: '700', fontSize: 16 },

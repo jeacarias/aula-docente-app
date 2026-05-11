@@ -52,6 +52,58 @@ export default function CursoScreen() {
     );
   };
 
+  const descargarPlantilla = async () => {
+    await shareTextFile('\uFEFF' + PLANTILLA_CSV, `Plantilla estudiantes ${curso?.nombre || ''}.csv`, 'text/csv');
+  };
+
+  const doImport = async (rows: { numero: number; apellidos: string; nombres: string }[], replace: boolean) => {
+    const c = await cursosStore.byId(id as string);
+    if (!c) return;
+    const newStudents = rows.map(r => ({
+      id: uid(),
+      nombre: [r.apellidos, r.nombres].filter(Boolean).join(', ').trim() || r.nombres || r.apellidos,
+      numeroLista: r.numero,
+    }));
+    const merged = replace ? newStudents : [...c.estudiantes, ...newStudents];
+    merged.sort((a, b) => a.numeroLista - b.numeroLista);
+    await cursosStore.update(id as string, { estudiantes: merged });
+    Alert.alert('✅ Importados', `${rows.length} estudiantes ${replace ? 'reemplazaron la lista' : 'agregados'}.`);
+    load();
+  };
+
+  const importarCSV = async () => {
+    try {
+      const file = await pickFile(['text/csv', '.csv', 'text/comma-separated-values', '*/*']);
+      if (!file) return;
+      const { rows, errors } = parseStudentsCSV(file.text);
+      if (rows.length === 0) {
+        Alert.alert('CSV vacío', errors.join('\n') || 'No se encontraron estudiantes en el archivo.');
+        return;
+      }
+      Alert.alert(
+        'Importar estudiantes',
+        `Se encontraron ${rows.length} estudiantes${errors.length ? `\n(${errors.length} filas con errores)` : ''}.\n\n¿Cómo quieres importar?`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Reemplazar todos', style: 'destructive', onPress: () => doImport(rows, true) },
+          { text: 'Agregar a la lista', onPress: () => doImport(rows, false) },
+        ]
+      );
+    } catch (e: any) {
+      Alert.alert('Error', 'No se pudo leer el CSV: ' + (e?.message || ''));
+    }
+  };
+
+  const exportarCSV = async () => {
+    if (!curso || curso.estudiantes.length === 0) {
+      Alert.alert('Sin estudiantes', 'No hay estudiantes para exportar.');
+      return;
+    }
+    const csv = studentsToCSV(curso.estudiantes);
+    await shareTextFile('\uFEFF' + csv, `Estudiantes ${curso.nombre}.csv`, 'text/csv');
+  };
+
+
   if (!curso) return <SafeAreaView style={styles.safe}><Text style={{ padding: 20 }}>Cargando...</Text></SafeAreaView>;
 
   return (
