@@ -70,7 +70,8 @@
           "microphonePermission": "Convertir tu voz en texto",
           "speechRecognitionPermission": "Reconocer tu voz en español"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
